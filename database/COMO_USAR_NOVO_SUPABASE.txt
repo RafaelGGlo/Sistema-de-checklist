@@ -1,0 +1,79 @@
+NOVO BANCO DA FROTA NO SUPABASE
+
+Arquivo para executar: novo_supabase_completo.sql
+
+1. Crie o NOVO projeto na outra conta do Supabase.
+2. No NOVO projeto, abra SQL Editor > New query.
+3. Cole o conteúdo INTEIRO de novo_supabase_completo.sql e clique em Run uma vez.
+   O arquivo já reúne tabelas, índices, regras de acesso, funções do aplicativo
+   e painel, revisão vencida, bucket privado e configuração de Realtime.
+   Não é necessário executar os scripts numerados junto com esse arquivo.
+   Se houver erro, não prossiga: a transação impede uma instalação parcial.
+   Ele exige as tabelas da frota ainda inexistentes; não apaga tabelas existentes.
+4. Em Authentication > Users, crie sua conta com e-mail e senha.
+   Confirme o e-mail se a configuração de autenticação exigir.
+5. Execute a consulta abaixo no SQL Editor, trocando SEU_EMAIL_AQUI:
+
+UPDATE public.usuarios
+SET perfil = 'administrador', ativo = true
+WHERE id = (
+  SELECT id FROM auth.users
+  WHERE lower(email) = lower('SEU_EMAIL_AQUI')
+)
+RETURNING id, nome, email, perfil, ativo;
+
+   Deve retornar uma linha. Se não retornar, confira a conta em Authentication.
+   A consulta acima ativa um usuário existente; não cria conta nem senha.
+6. Crie as contas dos motoristas em Authentication > Users e ative os perfis
+   no painel ou pelo SQL Editor:
+
+UPDATE public.usuarios
+SET nome = 'Nome do motorista', ativo = true
+WHERE id = (
+  SELECT id FROM auth.users
+  WHERE lower(email) = lower('EMAIL_DO_MOTORISTA')
+)
+RETURNING id, nome, email, perfil, ativo;
+
+7. Para conectar os aplicativos ao projeto NOVO, altere os arquivos .env.local:
+
+dashboard-frota/.env.local:
+VITE_SUPABASE_URL=https://SEU_PROJETO.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=CHAVE_PUBLICAVEL_DO_NOVO_PROJETO
+
+frota-app/.env.local:
+EXPO_PUBLIC_SUPABASE_URL=https://SEU_PROJETO.supabase.co
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=CHAVE_PUBLICAVEL_DO_NOVO_PROJETO
+
+   Use a URL e chave publicável fornecidas pelo NOVO projeto nas configurações.
+   Não coloque chave secret/service_role nos aplicativos.
+   Reinicie os servidores após alterar os arquivos e faça login novamente.
+   Para um APK já distribuído, é necessário atualizar a configuração e gerar
+   uma nova versão ou atualização compatível com a distribuição utilizada.
+8. Cadastre um veículo pelo painel; confira placa, KM e próxima revisão.
+   Teste login, checklist, saída, despesa e retorno com um motorista.
+
+O QUE FOI CORRIGIDO EM RELAÇÃO AO TEXTO ENVIADO
+
+- km_percorrido usa GENERATED ALWAYS AS (...) STORED, pois DEFAULT não pode
+  referenciar km_final e km_inicial.
+- Foram incluídos os controles de KM, datas e viagens simultâneas.
+- A exclusão de contas preserva viagens, checklists e despesas; o vínculo
+  do motorista fica nulo e seu nome histórico permanece.
+- Perfis são criados automaticamente, inicialmente inativos e como motorista.
+- Foram incluídas permissões RLS e funções com validação da conta autenticada.
+- Campos adicionais km/posto do abastecimento e local do pedágio foram mantidos.
+- Funções ausentes foram reunidas: o arquivo 003 local estava vazio.
+
+Este arquivo cria uma base SEM os dados antigos. Não transfere usuários,
+senhas, veículos, fotos, históricos ou objetos do Storage de outra conta.
+Não inclui dados de demonstração nem comandos de alteração de senha.
+
+Validação: database/tests/novo-supabase.mjs executa o arquivo completo em
+PostgreSQL local via PGlite, com Auth e Storage simulados. Isso verifica SQL
+e regras de negócio; login, Storage e Realtime reais exigem o teste no projeto novo.
+
+Referências oficiais:
+https://www.postgresql.org/docs/17/ddl-generated-columns.html
+https://supabase.com/docs/guides/auth/managing-user-data
+https://supabase.com/docs/guides/database/postgres/row-level-security

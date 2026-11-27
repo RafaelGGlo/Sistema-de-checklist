@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "Checklist de Frotas",
+    "slug": "frota-app",
+    "version": "1.0.6",
+    "icon": "./assets/images/icon.png",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.checklistfrotas.app",
+      "edgeToEdge": true,
+      "versionCode": 7,
+      "runtimeVersion": {
+        "policy": "fingerprint"
+      }
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Permitir que Checklist de Frotas fotografe o veículo durante o checklist.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false,
+          "barcodeScannerEnabled": false
+        }
+      ],
+      "expo-image",
+      "expo-sharing",
+      "expo-splash-screen",
+      "expo-web-browser"
+    ],
+    "updates": {
+      "enabled": false,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0,
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      }
+    }
+  }
+}

@@ -1,0 +1,46 @@
+# Dependencias, logs e arquivos locais
+node_modules/
+*.log
+.env
+.env.*
+!.env.example
+
+# Artefatos de testes e cache do Supabase
+/artifacts/
+/supabase/.temp/
+
+# Scripts locais de recuperacao de acesso
+/database/recriar_rafael_admin_teste.sql
+/database/trocar_senha_rafael_teste.sql
+
+# Builds, cache e iniciadores Windows gerados
+dist/
+build/
+coverage/
+*.tsbuildinfo
+/Iniciar Checklist.exe
+/Encerrar Checklist.exe
+
+# Credenciais e material privado local
+*.pem
+*.key
+*.p12
+*.p8
+*.jks
+*.keystore
+credentials.json
+service-account*.json
+.ci-secrets/
+*.sql.bak
+*.dump
+*.backup
+/database/carga_painel_leve.mjs
+/WhatsApp Image 2026-11-16 at 13.22.09.jpeg
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+
+# Backups privados e arquivos de agentes
+.codex/
+.claude/

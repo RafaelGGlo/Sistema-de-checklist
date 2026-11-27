@@ -1,0 +1,100 @@
+name: Gerar APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmacao:
+        description: 'Digite PUBLICAR_APK para autorizar a geração do APK e sua publicação em Releases.'
+        type: string
+        required: true
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frota-apk-production
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirmacao == 'PUBLICAR_APK' }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: frota-app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frota-app/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Conferir configuração
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ] || [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo '::error::Configure EXPO_TOKEN e ANDROID_KEYSTORE_BASE64. Consulte frota-app/ATUALIZACOES.md.'
+            exit 1
+          fi
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: 27.4.1
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci
+      - run: node --test tests/checklist-model.test.mjs
+      - name: Carregar configuração de produção
+        run: eas env:pull --environment production --path .env.local --non-interactive
+      - name: Preparar Android
+        run: npx expo prebuild --platform android --no-install
+      - name: Restaurar assinatura do APK já distribuído
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/debug.keystore
+      - name: Calcular runtime esperado
+        run: npx expo-updates runtimeversion:resolve --platform android > .ci-runtime.json
+      - name: Compilar APK ARM64
+        env:
+          NODE_ENV: production
+        working-directory: frota-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew app:assembleRelease -PreactNativeArchitectures=arm64-v8a '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g' --max-workers=2 --console=plain
+      - name: Verificar compatibilidade do APK
+        run: |
+          expected=$(node -p "JSON.parse(require('fs').readFileSync('.ci-runtime.json', 'utf8')).runtimeVersion")
+          actual=$(unzip -p android/app/build/outputs/apk/release/app-release.apk assets/fingerprint)
+          if [ "$expected" != "$actual" ]; then
+            echo "::error::Runtime do APK ($actual) difere do runtime de atualização ($expected)."
+            exit 1
+          fi
+          echo "Runtime compatível: $actual"
+      - name: Preparar download
+        run: |
+          mkdir -p apk
+          cp android/app/build/outputs/apk/release/app-release.apk apk/Checklist-Frotas.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Checklist-Frotas-APK
+          path: frota-app/apk/Checklist-Frotas.apk
+      - name: Publicar APK para download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "android-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" apk/Checklist-Frotas.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Checklist de Frotas — APK ${GITHUB_RUN_NUMBER}" --notes 'APK ARM64 com atualizações automáticas pelo canal production. Instale esta versão quando houver mudanças nativas.' --latest
+          echo '### APK disponível' >> "$GITHUB_STEP_SUMMARY"
+          echo "[Baixar Checklist-Frotas.apk](https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/Checklist-Frotas.apk)" >> "$GITHUB_STEP_SUMMARY"
